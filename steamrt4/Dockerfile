@@ -54,14 +54,25 @@ ARG USER
 ARG HOMEDIR
 ARG STEAMCMDDIR
 
-RUN set -x \
-        # Install SteamCMD
-        && useradd -u "${PUID}" -m "${USER}" \
-	&& mkdir -p "${STEAMCMDDIR}" \
-	&& chown -R "${PUID}:${PGID}" "${HOMEDIR}" \
-        && su "${USER}" -c \
-                "curl -fsSL 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz' | tar xvzf - -C \"${STEAMCMDDIR}\" \
-                && \"./${STEAMCMDDIR}/steamcmd.sh\" +quit "
+# Create application user and directories
+RUN set -eux; \
+    useradd -u "${PUID}" -m "${USER}"; \
+    mkdir -p "${STEAMCMDDIR}"; \
+    chown -R "${PUID}:${PGID}" "${HOMEDIR}"
+
+# Download and extract SteamCMD
+RUN set -eux; \
+    curl -fSL \
+        https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz \
+        | tar -xzv -C "${STEAMCMDDIR}"
+
+# Initialise SteamCMD
+RUN set -eux; \
+    chown -R "${PUID}:${PGID}" "${STEAMCMDDIR}"; \
+    chmod 0755 "${STEAMCMDDIR}/steamcmd.sh" "${STEAMCMDDIR}/linux32/steamcmd"; \
+    cd "${STEAMCMDDIR}"; \
+    # valve seem to be blocking github actions IPs so accept 0 or 254 (network error)
+    su "${USER}" -c "./steamcmd.sh +quit" || [ $? -eq 254 ]
 
 # RSWD
 
